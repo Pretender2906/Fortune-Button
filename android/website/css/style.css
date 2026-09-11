@@ -318,6 +318,15 @@ code {
     font-weight: 650;
     letter-spacing: 0.04em;
     box-shadow: 0 12px 36px rgba(224, 162, 78, 0.22);
+    text-decoration: none;
+    transition: all 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.status-chip:hover {
+    transform: translateY(-2px);
+    border-color: rgba(228, 184, 118, 0.7);
+    background: linear-gradient(180deg, rgba(228, 184, 118, 0.3), rgba(199, 145, 85, 0.15));
+    box-shadow: 0 16px 42px rgba(224, 162, 78, 0.28);
 }
 
 .status-chip::before {
