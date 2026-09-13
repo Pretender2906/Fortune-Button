@@ -53,8 +53,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.platform.LocalDensity
+import android.widget.Toast
+import android.graphics.Bitmap
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -298,7 +308,56 @@ fun CookieScreen(
         .fillMaxWidth(0.92f)
         .aspectRatio(0.9f)
 
+    val graphicsLayer = rememberGraphicsLayer()
+    val density = LocalDensity.current
+    val cardWidthDp = remember(density) { with(density) { 1080.toDp() } }
+    val cardHeightDp = remember(density) { with(density) { 1920.toDp() } }
+    val coroutineScope = rememberCoroutineScope()
+
+    val handleSave = {
+        coroutineScope.launch {
+            try {
+                val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
+                val success = ImageUtils.saveCookieImage(context, bitmap)
+                if (success) {
+                    Toast.makeText(context, context.getString(R.string.save_success), Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, context.getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, context.getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+        Unit
+    }
+
+    val handleShare = {
+        coroutineScope.launch {
+            try {
+                val bitmap = graphicsLayer.toImageBitmap().asAndroidBitmap()
+                ImageUtils.shareCookieImage(context, bitmap)
+            } catch (e: Exception) {
+                // handle error gracefully
+            }
+        }
+        Unit
+    }
+
     OpenCookieBackground {
+        if (phase == CookiePhase.REVEALED) {
+            Box(
+                modifier = Modifier
+                    .size(cardWidthDp, cardHeightDp)
+                    .drawWithContent {
+                        graphicsLayer.record {
+                            this@drawWithContent.drawContent()
+                        }
+                    }
+            ) {
+                OpenCookieShareCard(message = uiState.cookieMessage)
+            }
+        }
+
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -380,6 +439,8 @@ fun CookieScreen(
                 resetEnabled = resetEnabled,
                 onOpenAnother = resetOpenedCookie,
                 onCookieTap = handleCookieTap,
+                onSaveClick = handleSave,
+                onShareClick = handleShare,
             )
         }
     }
@@ -428,6 +489,8 @@ private fun BottomArea(
     resetEnabled: Boolean,
     onOpenAnother: () -> Unit,
     onCookieTap: () -> Unit,
+    onSaveClick: () -> Unit,
+    onShareClick: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -485,11 +548,31 @@ private fun BottomArea(
                 }
 
                 phase == CookiePhase.REVEALED -> {
-                    SubtleAction(
-                        text = stringResource(R.string.open_another),
-                        enabled = resetEnabled,
-                        onClick = onOpenAnother,
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SubtleAction(
+                            text = stringResource(R.string.open_another),
+                            enabled = resetEnabled,
+                            onClick = onOpenAnother,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SubtleAction(
+                                text = stringResource(R.string.action_save),
+                                enabled = resetEnabled,
+                                onClick = onSaveClick,
+                            )
+                            SubtleAction(
+                                text = stringResource(R.string.action_share),
+                                enabled = resetEnabled,
+                                onClick = onShareClick,
+                            )
+                        }
+                    }
                 }
 
                 status != null -> StatusPill(text = status)
@@ -557,5 +640,42 @@ private fun StatusPill(
             color = foreground,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun OpenCookieShareCard(message: String?) {
+    OpenCookieBackground {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(60.dp))
+            OpenCookieWordmark(fontSize = 32, letterSpacing = 8.0)
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .aspectRatio(0.9f),
+                contentAlignment = Alignment.Center
+            ) {
+                FortuneCookieStage(
+                    phase = CookiePhase.REVEALED,
+                    tappable = false,
+                    onTap = {},
+                    modifier = Modifier.fillMaxSize(),
+                    paperFocusProgress = 1f,
+                    isStatic = true,
+                    paper = { paperModifier ->
+                        FortunePaper(
+                            message = message,
+                            textRevealProgress = 1f,
+                            modifier = paperModifier,
+                        )
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.weight(1.2f))
+        }
     }
 }

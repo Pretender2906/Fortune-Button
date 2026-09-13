@@ -60,57 +60,73 @@ fun FortuneCookieStage(
     modifier: Modifier = Modifier,
     paperFocusProgress: Float = 0f,
     paper: @Composable (Modifier) -> Unit = {},
+    isStatic: Boolean = false,
 ) {
     val idle = rememberInfiniteTransition(label = "cookie_idle")
-    val idleScale by idle.animateFloat(
+    val idleScaleAnim by idle.animateFloat(
         initialValue = 0.985f,
         targetValue = 1.02f,
         animationSpec = infiniteRepeatable(tween(3400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "idle_scale",
     )
-    val idleRotation by idle.animateFloat(
+    val idleScale = if (isStatic) 1f else idleScaleAnim
+
+    val idleRotationAnim by idle.animateFloat(
         initialValue = -1.5f,
         targetValue = 1.5f,
         animationSpec = infiniteRepeatable(tween(4600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "idle_rotation",
     )
-    val idleFloat by idle.animateFloat(
+    val idleRotation = if (isStatic) 0f else idleRotationAnim
+
+    val idleFloatAnim by idle.animateFloat(
         initialValue = -6f,
         targetValue = 6f,
         animationSpec = infiniteRepeatable(tween(3800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "idle_float",
     )
-    val ambientTime by idle.animateFloat(
+    val idleFloat = if (isStatic) 0f else idleFloatAnim
+
+    val ambientTimeAnim by idle.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(11000, easing = LinearEasing), RepeatMode.Restart),
         label = "ambient_time",
     )
-    val glowPulse by idle.animateFloat(
+    val ambientTime = if (isStatic) 0f else ambientTimeAnim
+
+    val glowPulseAnim by idle.animateFloat(
         initialValue = 0.88f,
         targetValue = 1.1f,
         animationSpec = infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glow_pulse",
     )
+    val glowPulse = if (isStatic) 1f else glowPulseAnim
+
     val brokenMotion = rememberInfiniteTransition(label = "cookie_broken_motion")
-    val settleBob by brokenMotion.animateFloat(
+    val settleBobAnim by brokenMotion.animateFloat(
         initialValue = -2f,
         targetValue = 2f,
         animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "settle_bob",
     )
-    val settleTilt by brokenMotion.animateFloat(
+    val settleBob = if (isStatic) 0f else settleBobAnim
+
+    val settleTiltAnim by brokenMotion.animateFloat(
         initialValue = -0.65f,
         targetValue = 0.65f,
         animationSpec = infiniteRepeatable(tween(1900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "settle_tilt",
     )
-    val paperDrift by brokenMotion.animateFloat(
+    val settleTilt = if (isStatic) 0f else settleTiltAnim
+
+    val paperDriftAnim by brokenMotion.animateFloat(
         initialValue = -1.5f,
         targetValue = 1.5f,
         animationSpec = infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "paper_drift",
     )
+    val paperDrift = if (isStatic) 0f else paperDriftAnim
 
     val initialBreakProgress = remember { Animatable(0f) }
     val crumbProgress = remember { Animatable(0f) }
@@ -195,11 +211,12 @@ fun FortuneCookieStage(
         }
     }
 
-    val revealedOpenProgress by animateFloatAsState(
+    val revealedOpenProgressState by animateFloatAsState(
         targetValue = if (phase == CookiePhase.REVEALED) 1f else 0f,
         animationSpec = tween(760, easing = FastOutSlowInEasing),
         label = "revealed_open_progress",
     )
+    val revealedOpenProgress = if (isStatic) 1f else revealedOpenProgressState
 
     val initialBreakCurve = initialBreakProgress.value.coerceIn(0f, 1f)
     val pressCurve = when {

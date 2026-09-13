@@ -51,8 +51,8 @@ android {
         applicationId = "com.opencookie.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.2"
         buildConfigField("String", "DEVNET_RPC_URL", "\"$devnetRpcUrl\"")
         buildConfigField("String", "MAINNET_RPC_URL", "\"$mainnetRpcUrl\"")
         buildConfigField("String", "MAINNET_ALCHEMY_URL", "\"$alchemyUrl\"")
