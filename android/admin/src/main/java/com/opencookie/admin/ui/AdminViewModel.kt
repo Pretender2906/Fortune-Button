@@ -2,6 +2,7 @@ package com.opencookie.admin.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.opencookie.admin.data.local.PinStore
 import com.opencookie.admin.data.program.ProtocolConfig
 import com.opencookie.admin.data.program.UpdateConfigParams
 import com.opencookie.admin.data.repository.AdminRepository
@@ -32,6 +33,11 @@ data class ConfigFormState(
 )
 
 data class AdminUiState(
+    val isPinUnlocked: Boolean = false,
+    val isPinSetupMode: Boolean = false,
+    val pinSetupStep: Int = 0,
+    val pinInput: String = "",
+    val pinError: String? = null,
     val isWalletConnected: Boolean = false,
     val walletAddress: String? = null,
     val walletLabel: String? = null,
@@ -70,13 +76,22 @@ class AdminViewModel @Inject constructor(
     private val rpcClient: SolanaRpcClient,
     private val txExecutor: AdminTransactionExecutor,
     private val senderRegistry: ActivityResultSenderRegistry,
+    private val pinStore: PinStore,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AdminUiState())
     val uiState: StateFlow<AdminUiState> = _uiState.asStateFlow()
+    private var pendingSetupPin: String? = null
 
     init {
         viewModelScope.launch {
+            val pinConfigured = pinStore.isPinConfigured()
+            _uiState.update {
+                it.copy(
+                    isPinSetupMode = !pinConfigured,
+                    isPinUnlocked = false,
+                )
+            }
             session.restoreFromDisk()
             walletManager.restoreSessionFromDisk()
             rpcClient.applyCluster(session.state.value.cluster)
@@ -115,6 +130,77 @@ class AdminViewModel @Inject constructor(
                     else -> current.configForm
                 },
             )
+        }
+    }
+
+    fun appendPinDigit(digit: Int) {
+        val current = _uiState.value
+        if (current.isPinUnlocked || current.pinInput.length >= PinStore.PIN_LENGTH) return
+        val next = current.pinInput + digit
+        _uiState.update { it.copy(pinInput = next, pinError = null) }
+        if (next.length == PinStore.PIN_LENGTH) {
+            submitPin(next)
+        }
+    }
+
+    fun removePinDigit() {
+        val current = _uiState.value
+        if (current.pinInput.isEmpty()) return
+        _uiState.update { it.copy(pinInput = it.pinInput.dropLast(1), pinError = null) }
+    }
+
+    private fun submitPin(pin: String) {
+        viewModelScope.launch {
+            val state = _uiState.value
+            if (state.isPinSetupMode) {
+                handlePinSetup(pin)
+            } else {
+                if (pinStore.verifyPin(pin)) {
+                    _uiState.update { it.copy(isPinUnlocked = true, pinInput = "", pinError = null) }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            pinInput = "",
+                            pinError = "Невірний PIN. Спробуйте ще раз.",
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun handlePinSetup(pin: String) {
+        when (_uiState.value.pinSetupStep) {
+            0 -> {
+                pendingSetupPin = pin
+                _uiState.update {
+                    it.copy(pinSetupStep = 1, pinInput = "", pinError = null)
+                }
+            }
+            else -> {
+                if (pin == pendingSetupPin) {
+                    pinStore.savePin(pin)
+                    pendingSetupPin = null
+                    _uiState.update {
+                        it.copy(
+                            isPinSetupMode = false,
+                            isPinUnlocked = true,
+                            pinSetupStep = 0,
+                            pinInput = "",
+                            pinError = null,
+                        )
+                    }
+                } else {
+                    pendingSetupPin = null
+                    _uiState.update {
+                        it.copy(
+                            pinSetupStep = 0,
+                            pinInput = "",
+                            pinError = "PIN не збігається. Спробуйте знову.",
+                        )
+                    }
+                }
+            }
         }
     }
 

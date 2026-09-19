@@ -12,6 +12,7 @@ import com.opencookie.admin.data.wallet.ActivityResultSenderRegistry
 import com.opencookie.admin.ui.AdminViewModel
 import com.opencookie.admin.ui.screens.AdminMainScreen
 import com.opencookie.admin.ui.screens.ConnectWalletScreen
+import com.opencookie.admin.ui.screens.PinLockScreen
 import com.opencookie.admin.ui.theme.AdminTheme
 import com.solana.mobilewalletadapter.clientlib.ActivityResultSender
 import dagger.hilt.android.AndroidEntryPoint
@@ -43,9 +44,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AdminRoot(viewModel: AdminViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsState()
-    if (uiState.isWalletConnected) {
-        AdminMainScreen(viewModel)
-    } else {
-        ConnectWalletScreen(onConnected = {})
+    when {
+        !uiState.isPinUnlocked -> PinLockScreen(onUnlocked = {})
+        uiState.isWalletConnected -> AdminMainScreen(viewModel)
+        else -> ConnectWalletScreen(onConnected = {})
     }
 }
